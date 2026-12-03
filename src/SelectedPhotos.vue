@@ -4,7 +4,7 @@ import { X } from 'lucide-vue-next'
 import PhotoThumb from './PhotoThumb.vue'
 import { movePhoto } from './photo-picker'
 import type { Photo } from './library'
-const props=defineProps<{photos:Photo[]}>()
+const props=defineProps<{photos:Photo[];active:boolean}>()
 const emit=defineEmits<{reorder:[photos:Photo[]];remove:[photo:Photo]}>()
 const root=ref<HTMLElement>(),preview=ref<Photo[]>([]),dragging=ref(''),ghost=ref({x:0,y:0,width:66,height:80,offsetX:0,offsetY:0,src:'',name:''})
 type Gesture={id:number;uri:string;x:number;y:number;lastX:number;lastY:number;scrollLeft:number;scrollTop:number;scroll?:HTMLElement;moved:boolean}
@@ -79,7 +79,7 @@ defineExpose({cancel})
 </script>
 <template>
  <div ref="root" class="selected-strip reorder-strip" :class="{reordering:!!dragging}" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="canceled" @lostpointercapture="canceled" @contextmenu.prevent @dragstart.prevent>
-  <button v-for="p in dragging ? preview : photos" :key="p.uri" :data-photo-uri="p.uri" :class="{'drag-origin':dragging===p.uri}" :aria-label="`移除已選 ${p.name}`" @click.stop.prevent="click($event,p)"><PhotoThumb :uri="p.uri" :name="p.name" /><span>{{ p.name }}</span><X :size="13" /></button>
+  <button v-for="p in dragging ? preview : photos" :key="p.uri" :data-photo-uri="p.uri" :class="{'drag-origin':dragging===p.uri}" :aria-label="`移除已選 ${p.name}`" @click.stop.prevent="click($event,p)"><PhotoThumb :uri="p.uri" :active="active" /><span>{{ p.name }}</span><X :size="13" /></button>
  </div>
  <span class="reorder-status" role="status">{{ dragging ? '拖曳調整中，放開完成排序' : '長按圖片可拖曳排序；點擊可移除' }}</span>
  <Teleport to="body"><div v-if="dragging" class="photo-drag-ghost" :style="{left:ghost.x+'px',top:ghost.y+'px',width:ghost.width+'px',height:ghost.height+'px'}" aria-hidden="true"><img v-if="ghost.src" :src="ghost.src" alt="" /><span>{{ ghost.name }}</span></div></Teleport>

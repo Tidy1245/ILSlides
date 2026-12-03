@@ -4,13 +4,13 @@
 
 ## 安裝
 
-前往 [GitHub Releases](https://github.com/Tidy1245/ILSlides/releases/latest) 下載 **ILSlides1-1-2.apk**，支援 **Android 9（API 28）以上**。與 Video-Box 相同，提供 Capacitor debug 簽章 APK 直接安裝。
+前往 [GitHub Releases](https://github.com/Tidy1245/ILSlides/releases/latest) 下載 **ILSlides1-1-3.apk**，支援 **Android 9（API 28）以上**。與 Video-Box 相同，提供 Capacitor debug 簽章 APK 直接安裝。
 
 ## 使用方式
 
 1. 先至設定頁「圖片資料夾」點「選擇／重新授權資料夾」，選擇圖片來源。App 會記住資料夾，下次直接點常用資料夾即可開啟。選取的資料夾會一併讀取所有子目錄中的圖片。設定頁每個資料夾右側可刪除捷徑，確認後從常用清單移除；既有集合、圖片及其讀取授權保留，也可重新加入。
 2. 點底部右側「集合」，再點「新增集合」。第一頁挑選圖片，第二頁可手動輸入名稱或留空使用自動命名，兩頁可點步驟或左右滑動切換。
-3. 在縮圖上勾選多張圖片；可跨資料夾繼續勾選。搜尋框可依檔名或子目錄名稱找圖，輸入目錄名稱會列出目錄內圖片並標示相對目錄路徑；右側漏斗提供檔名／修改日期的遞增與遞減排序，不提供日期的圖片排最後。全選僅加入目前搜尋結果，排序獨立保存。
+3. 在縮圖上勾選多張圖片，可跨資料夾繼續勾選。搜尋框會列出符合檔名或目錄路徑的圖片與子資料夾。點資料夾可查看該層圖片與子資料夾，返回時會恢復搜尋與捲動位置。右側漏斗提供檔名／修改日期的遞增與遞減排序，日期未知的圖片排最後。全選會加入目前清單中的全部圖片，排序獨立保存。
 4. 已選圖片長按約 450ms 後拖曳調整順序，拖到兩側可自動捲動；短按移除，一般滑動捲動清單。按返回／Escape 或系統取消會撤銷當次拖曳。點「下一步」到集合資訊頁設定名稱、標籤和封面，再點「建立集合」儲存；集合依已選圖片順序瀏覽。
 5. 打開集合即以完整畫面顯示圖片；單指左右滑動切圖，兩指張開／捏合縮放（1～4 倍）、兩指同向移動平移查看區域。快速雙擊指定位置放大，再次雙擊恢復完整圖片；單擊約 280ms 後隱藏／顯示上方半透明標題列。下方說明及工具區已移除。返回首頁／集合頁時恢復原本捲動位置，搜尋及標籤條件保留。
 6. 集合卡片右下角的三小點可選擇「編輯集合」或「刪除集合」；刪除需確認且只刪集合設定，原始圖片保留。編輯集合會直接開啟名稱／標籤／封面的集合資訊頁；可切回挑圖頁搜尋、排序來源圖片或拖曳已選圖片。新增集合仍從挑圖頁開始。
@@ -34,12 +34,13 @@
 ## 升級與資料
 
 - v1.0.0 舊集合在首次啟動時轉成固定圖片清單，保留原集合名稱與當時目錄內圖片；原目錄成為常用資料夾捷徑。轉換失敗時可編輯集合重新選圖。
-- Android Storage Access Framework 保存目錄讀取授權，原始圖片不複製、不上傳、不修改；另保存可重建的封面縮圖。
+- Android Storage Access Framework 保存目錄讀取授權，原始圖片維持唯讀並保存在原目錄。App 另保存可重建的封面與挑圖縮圖。
 - 新建集合會記錄建立／修改日期；編輯儲存只更新修改日期。日期保留供排序使用，卡片下方改顯示標籤；舊集合不捏造歷史日期。
 - 集合名稱、選取的圖片 URI、日期、標籤、設定與資料夾捷徑保存於裝置 WebView localStorage；清除 App 資料／解除安裝後需要重建。
 - 目錄挑圖預設依檔名自然排序，可改依修改日期排序，包含所有子目錄中的圖片；重複文件只列一次。集合按已選圖片順序瀏覽；左右循環。
 - 預設 360ms、可調整 100～2000ms 的淡入淡出，先解碼再切換並預讀下一張；尊重減少動畫設定。
 - 預覽長邊最多 2048 像素、封面最多 600、挑圖縮圖最多 320；原圖不變。
+- 挑圖格只渲染畫面附近的項目，縮圖依可見範圍排程。Android 將縮圖保存於 64 MiB 的私有快取，依最近使用情形淘汰。
 - 原生 ImageDecoder 處理 EXIF 方向；格式依裝置解碼器而定，GIF 以靜態預覽顯示。
 - 目錄／檔案被移動、刪除或授權失效時，請重新授權資料夾並重新挑圖。
 - Android 11 以上限制部分根目錄與 Android/data 等目錄，請選一般圖片子目錄。
@@ -70,6 +71,10 @@ npm run release:prepare -- 2.0.0 # 明確指定
 此工具同步 package.json、package-lock.json、Android versionName，並遞增 Android versionCode。一般建置不改版號。更新 AGENTS.md 與發布說明後，建置 APK、提交推送 main，再建立 GitHub Release 上傳 `ILSlides<版號>.apk` 與 `SHA256SUMS.txt`。
 
 UI 測試：安裝 Playwright 後執行 `npm run dev` 與 `node scripts/ui-smoke.mjs`、`node scripts/cache-tags-smoke.mjs`、`node scripts/zoom-smoke.mjs`、`node scripts/picker-reorder-smoke.mjs`、`node scripts/folder-settings-smoke.mjs`、`node scripts/folder-name-search-smoke.mjs`、`node scripts/home-menu-smoke.mjs`、`node scripts/editor-pages-smoke.mjs`、`node scripts/tag-order-smoke.mjs`；可用 `PLAYWRIGHT_MODULE` 指定模組路徑，`APP_URL` 指定測試網址。原生 bridge 使用模擬資料。
+
+## v1.1.3 驗證
+
+- 可執行 `node scripts/folder-name-search-smoke.mjs` 驗證資料夾搜尋與導覽、選取保留及 1,200 張圖片的縮圖載入。完整驗證範圍見 [v1.1.3 發布說明](docs/release-v1.1.3.md)。
 
 ## v1.1.2 驗證
 

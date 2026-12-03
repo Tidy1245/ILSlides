@@ -3,8 +3,9 @@ import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import { Plus, ArrowLeft, ArrowRight, FolderOpen, Images, X, Pencil, Trash2, ChevronRight, ArrowUp, Grid2X2, Check, Search, Settings, Home, Funnel, Ellipsis, ArrowLeftRight, TriangleAlert, CircleCheck } from 'lucide-vue-next'
-import { Folders, loadCollections, loadFolders, uniquePhotos, suggestCollectionName, sortedPhotos, nextIndex, type Collection, type Photo, type SourceFolder } from './library'
+import { Folders, loadCollections, loadFolders, uniquePhotos, suggestCollectionName, sortedPhotos, nextIndex, type Collection, type Photo, type PickerFolder, type SourceFolder } from './library'
 import PhotoThumb from './PhotoThumb.vue'
+import PickerGrid from './PickerGrid.vue'
 import CoverEditor from './CoverEditor.vue'
 import type { CoverSettings } from './cover'
 import CollectionCover from './CollectionCover.vue'
@@ -13,7 +14,7 @@ import SettingSection from './SettingSection.vue'
 import CollectionFilter from './CollectionFilter.vue'
 import PhotoViewport from './PhotoViewport.vue'
 import SelectedPhotos from './SelectedPhotos.vue'
-import { matchesFolder, pickerPhotos } from './photo-picker'
+import { descendantFolderIds, matchesFolder, pickerFolders, pickerPhotos } from './photo-picker'
 import { loadTags, tagStyle, type Tag } from './tags'
 import { coverKey, coverLoader } from './cover-cache'
 import { version } from '../package.json'
@@ -24,7 +25,7 @@ function removeFolder(folder:SourceFolder) {
   folders.value=folders.value.filter(f=>f.uri!==folder.uri)
   deletingFolder.value=null
   if(selectedFolder.value?.uri===folder.uri) {
-    ++folderRequest;selectedFolder.value=null;folderPhotos.value=[];folderQuery.value='';folderBusy.value=false
+    resetFolder()
   }
 }
 const collections = ref(loadCollections())
@@ -93,6 +94,7 @@ const busy = ref(false)
 const error = ref('')
 const modal = ref(false)
 const editorScroll = ref<HTMLElement>()
+const pickerHeader = ref<HTMLElement>()
 const detailsScroll = ref<HTMLElement>()
 const editorStep = ref<0|1>(0)
 const editorScrolled = ref(false)
@@ -134,15 +136,65 @@ const editId = ref<string | null>(null)
 const name = ref('')
 const selectedFolder = ref<SourceFolder | null>(null)
 const folderPhotos = ref<Photo[]>([])
+const subfolders = ref<PickerFolder[]>([])
+const directoryId = ref('')
+type FolderLocation={id:string;query:string;top:number}
+const folderHistory:FolderLocation[]=[]
 const draftPhotos = ref<Photo[]>([])
+const selectedUris = computed(()=>new Set(draftPhotos.value.map(photo=>photo.uri)))
 const suggestedName = computed(() => !editId.value && preferences.value.autoName ? suggestCollectionName(draftPhotos.value[0]?.name,draftPhotos.value[0]?.folderName) : '')
 const collectionName = computed(() => name.value.trim() || suggestedName.value)
 const folderBusy = ref(false),authorizationBusy=ref(false),folderQuery=ref(''),photoSortOpen=ref(false)
-const visibleFolderPhotos=computed(()=>pickerPhotos(folderPhotos.value,folderQuery.value,preferences.value.photoSortKey,preferences.value.photoSortDirection))
+const currentDirectory=computed(()=>subfolders.value.find(folder=>folder.id===directoryId.value))
+const folderScope=computed(()=>directoryId.value ? descendantFolderIds(subfolders.value,directoryId.value) : undefined)
+const visibleFolderPhotos=computed(()=>{
+  const scope=folderScope.value
+  const searching=!!folderQuery.value.trim()
+  const photos=scope ? folderPhotos.value.filter(photo=>searching ? scope.has(photo.folderId || '') : photo.folderId===directoryId.value) : folderPhotos.value
+  return pickerPhotos(photos,folderQuery.value,preferences.value.photoSortKey,preferences.value.photoSortDirection)
+})
+const pickerItems=computed(()=>[
+  ...pickerFolders(subfolders.value,directoryId.value,folderScope.value,folderQuery.value).map(folder=>({key:'folder:'+folder.id,folder})),
+  ...visibleFolderPhotos.value.map(photo=>({key:'photo:'+photo.uri,photo}))
+])
 function applyPhotoSort(value:{sortKey:typeof preferences.value.sortKey;sortDirection:typeof preferences.value.sortDirection}) {
  preferences.value.photoSortKey=value.sortKey==='updatedAt' ? 'updatedAt' : 'name';preferences.value.photoSortDirection=value.sortDirection;photoSortOpen.value=false
 }
 let folderRequest = 0
+function resetFolder() {
+  ++folderRequest
+  selectedFolder.value=null
+  folderPhotos.value=[]
+  subfolders.value=[]
+  directoryId.value=''
+  folderHistory.length=0
+  folderQuery.value=''
+  folderBusy.value=false
+}
+
+function showDirectory(location:FolderLocation) {
+  directoryId.value=location.id
+  folderQuery.value=location.query
+  void nextTick(()=>{
+    editorScroll.value?.scrollTo(0,location.top)
+    updateEditorScroll()
+  })
+}
+
+function openDirectory(folder:PickerFolder) {
+  folderHistory.push({id:directoryId.value,query:folderQuery.value,top:editorScroll.value?.scrollTop || 0})
+  showDirectory({id:folder.id,query:'',top:0})
+}
+
+function backDirectory() {
+  if(editorStep.value!==0) return false
+  const previous=folderHistory.pop()
+  if(!previous) return false
+  showDirectory(previous)
+  return true
+}
+
+watch(modal,open=>{if(!open) resetFolder()})
 const controls = ref(true)
 const total = computed(() => collections.value.reduce((sum,c) => sum + c.photos.length, 0))
 const current = computed(() => photos.value[index.value])
@@ -206,14 +258,22 @@ function edit(c?:Collection, folder?:SourceFolder) {
   editId.value=c?.id || null; name.value=c?.name || ''; draftPhotos.value=c ? [...c.photos] : []
   draftTags.value=(c?.tagIds || []).filter(id=>tags.value.some(t=>t.id===id))
   draftCover.value=c?.cover ? {...c.cover} : undefined; coverEditor.value=false; editorScrolled.value=false; editorStep.value=c ? 1 : 0; editorTouch=undefined
-  selectedFolder.value=null; folderPhotos.value=[];folderQuery.value='';photoSortOpen.value=false; modal.value=true; error.value=''
+  resetFolder(); photoSortOpen.value=false; modal.value=true; error.value=''
   const initial=folder || folders.value[0]
   if(initial) void browseFolder(initial)
 }
 async function browseFolder(folder:SourceFolder) {
-  const token=++folderRequest
-  selectedFolder.value=folder; folderPhotos.value=[];folderQuery.value=''; folderBusy.value=true; error.value=''
-  try { const result=await Folders.list({tree:folder.uri}); if(token===folderRequest) folderPhotos.value=sortedPhotos(result.images) }
+  resetFolder()
+  const token=folderRequest
+  selectedFolder.value=folder; folderBusy.value=true; error.value=''
+  editorScroll.value?.scrollTo(0,0)
+  try {
+    const result=await Folders.list({tree:folder.uri})
+    if(token===folderRequest) {
+      folderPhotos.value=result.images
+      subfolders.value=result.folders || []
+    }
+  }
   catch(e) { if(token===folderRequest) error.value=`無法讀取資料夾，請重新授權此目錄。${message(e)}` }
   finally { if(token===folderRequest) folderBusy.value=false }
 }
@@ -231,7 +291,7 @@ async function pick() {
   } catch(e) { error.value=`無法選擇目錄：${message(e)}` }
   finally {authorizationBusy.value=false}
 }
-function selected(uri:string) { return draftPhotos.value.some(p=>p.uri===uri) }
+function selected(uri:string) { return selectedUris.value.has(uri) }
 function toggle(p:Photo) { draftPhotos.value=selected(p.uri) ? draftPhotos.value.filter(v=>v.uri!==p.uri) : [...draftPhotos.value,p] }
 function selectAll() { draftPhotos.value=uniquePhotos([...draftPhotos.value,...visibleFolderPhotos.value]) }
 async function save() {
@@ -253,13 +313,13 @@ function remove() {
   deleteTarget.value=null
 }
 watch(modal, () => { if(!modal.value) { ++folderRequest; folderBusy.value=false;photoSortOpen.value=false } })
-function keyboard(e:KeyboardEvent) { if(deleteTarget.value && e.key==='Escape') {deleteTarget.value=null;return};if(menuCollectionId.value && e.key==='Escape') {menuCollectionId.value=null;return};if(deletingFolder.value && e.key==='Escape') {deletingFolder.value=null;return};if(photoSortOpen.value) {if(e.key==='Escape') photoSortOpen.value=false;return};if(e.key==='Escape' && selectedStrip.value?.cancel()) return;if(filterOpen.value) {if(e.key==='Escape') filterOpen.value=false;return}; if(coverEditor.value) { if(e.key==='Escape') coverEditor.value=false; return }; if(modal.value) { if(e.key==='Escape') modal.value=false; return }; if(active.value) { if(e.key==='ArrowRight') step(1); if(e.key==='ArrowLeft') step(-1); if(e.key==='Escape') close() } else if(e.key==='Escape' && page.value==='settings') navigate(settingsReturn) }
+function keyboard(e:KeyboardEvent) { if(deleteTarget.value && e.key==='Escape') {deleteTarget.value=null;return};if(menuCollectionId.value && e.key==='Escape') {menuCollectionId.value=null;return};if(deletingFolder.value && e.key==='Escape') {deletingFolder.value=null;return};if(photoSortOpen.value) {if(e.key==='Escape') photoSortOpen.value=false;return};if(e.key==='Escape' && selectedStrip.value?.cancel()) return;if(filterOpen.value) {if(e.key==='Escape') filterOpen.value=false;return}; if(coverEditor.value) { if(e.key==='Escape') coverEditor.value=false; return }; if(modal.value) { if(e.key==='Escape' && !backDirectory()) modal.value=false; return }; if(active.value) { if(e.key==='ArrowRight') step(1); if(e.key==='ArrowLeft') step(-1); if(e.key==='Escape') close() } else if(e.key==='Escape' && page.value==='settings') navigate(settingsReturn) }
 onMounted(async () => {
   window.addEventListener('keydown',keyboard)
   window.addEventListener('pointerdown',closeCollectionMenu)
   window.addEventListener('hashchange',changedHash)
   if(Capacitor.isNativePlatform()) {
-    const listener=await NativeApp.addListener('backButton', () => { if(deleteTarget.value) deleteTarget.value=null;else if(menuCollectionId.value) menuCollectionId.value=null;else if(deletingFolder.value) deletingFolder.value=null;else if(photoSortOpen.value) photoSortOpen.value=false;else if(selectedStrip.value?.cancel()) return;else if(filterOpen.value) filterOpen.value=false; else if(coverEditor.value) coverEditor.value=false; else if(modal.value) modal.value=false; else if(active.value) close(); else if(page.value==='settings') navigate(settingsReturn); else if(page.value==='collections') { if((document.scrollingElement?.scrollTop || window.scrollY)>1) window.scrollTo(0,0); else void NativeApp.exitApp() } else void NativeApp.exitApp() })
+    const listener=await NativeApp.addListener('backButton', () => { if(deleteTarget.value) deleteTarget.value=null;else if(menuCollectionId.value) menuCollectionId.value=null;else if(deletingFolder.value) deletingFolder.value=null;else if(photoSortOpen.value) photoSortOpen.value=false;else if(selectedStrip.value?.cancel()) return;else if(filterOpen.value) filterOpen.value=false; else if(coverEditor.value) coverEditor.value=false; else if(modal.value) { if(!backDirectory()) modal.value=false } else if(active.value) close(); else if(page.value==='settings') navigate(settingsReturn); else if(page.value==='collections') { if((document.scrollingElement?.scrollTop || window.scrollY)>1) window.scrollTo(0,0); else void NativeApp.exitApp() } else void NativeApp.exitApp() })
     removeBack=()=>void listener.remove()
     for(const c of collections.value) {
       if(c.legacyTree) {
@@ -333,15 +393,29 @@ onUnmounted(() => { window.removeEventListener('keydown',keyboard); window.remov
       <div class="editor-steps" aria-label="集合編輯步驟"><button :class="{current:editorStep===0}" :aria-current="editorStep===0 ? 'step' : undefined" aria-label="選擇圖片步驟" @click="showEditorStep(0)">1　選擇圖片</button><button :class="{current:editorStep===1}" :aria-current="editorStep===1 ? 'step' : undefined" aria-label="集合資訊步驟" @click="showEditorStep(1)">2　集合資訊</button></div>
       <div class="editor-scroll-wrap"><div class="editor-pages" :class="{details:editorStep===1}" @touchstart.passive="startEditorSwipe" @touchmove="moveEditorSwipe" @touchend.passive="endEditorSwipe" @touchcancel="editorTouch=undefined">
       <div ref="editorScroll" class="editor-scroll editor-page" :inert="editorStep!==0" @scroll.passive="updateEditorScroll">
+        <div ref="pickerHeader">
         <label class="field-label">常用資料夾</label>
         <div class="folder-chips"><button v-for="f in folders" :key="f.uri" :class="{chosen:selectedFolder?.uri===f.uri}" @click="browseFolder(f)"><FolderOpen :size="14" />{{ f.name }}</button></div>
         <p v-if="!folders.length" class="tag-hint">尚未授權圖片資料夾，請先至設定頁新增。</p>
         <div class="collection-search-row photo-search-row"><div class="collection-search"><Search :size="18" /><input v-model="folderQuery" type="search" aria-label="搜尋資料夾圖片" placeholder="搜尋圖片檔名或目錄" /><button v-if="folderQuery" @click="folderQuery=''" aria-label="清除圖片搜尋"><X :size="18" /></button></div><button class="filter-button" :class="{active:preferences.photoSortKey!=='name' || preferences.photoSortDirection!=='asc'}" aria-label="圖片篩選與排序" aria-haspopup="dialog" aria-controls="photo-sort" :aria-expanded="photoSortOpen" @click="photoSortOpen=true"><Funnel :size="21" /></button></div>
-        <div v-if="draftPhotos.length" class="selection-summary"><div class="picker-heading"><span>已選 {{ draftPhotos.length }} 張</span><button @click="draftPhotos=[]">清空選取</button></div><SelectedPhotos ref="selectedStrip" :photos="draftPhotos" @remove="toggle" @reorder="draftPhotos=$event" /></div>
-        <div class="picker-heading"><span>{{ selectedFolder?.name || '選擇資料夾後開始挑圖' }}</span><button v-if="visibleFolderPhotos.length" @click="selectAll">{{ folderQuery.trim() ? '全選搜尋結果' : '全選此資料夾' }}</button></div>
-        <p v-if="folderBusy" class="picker-empty">正在讀取資料夾…</p><p v-else-if="selectedFolder && !folderPhotos.length" class="picker-empty">沒有可讀取的圖片；可選擇其他資料夾。</p>
-        <p v-if="!folderBusy && folderPhotos.length && !visibleFolderPhotos.length" class="picker-empty">找不到符合「{{ folderQuery }}」的圖片。</p>
-        <div class="photo-picker"><button v-for="p in visibleFolderPhotos" :key="p.uri" class="pick-photo" :class="{selected:selected(p.uri)}" @click="toggle(p)" :aria-label="matchesFolder(p,folderQuery) ? `選取 ${p.name}，目錄 ${p.folderPath}` : `選取 ${p.name}`" :aria-pressed="selected(p.uri)"><PhotoThumb :uri="p.uri" :name="p.name" /><span class="pick-check"><Check v-if="selected(p.uri)" :size="15" /></span><span v-if="matchesFolder(p,folderQuery)" class="pick-folder-name" :title="p.folderPath">{{ p.folderPath }}</span><span class="pick-name">{{ p.name }}</span></button></div>
+        <div v-if="draftPhotos.length" class="selection-summary"><div class="picker-heading"><span>已選 {{ draftPhotos.length }} 張</span><button @click="draftPhotos=[]">清空選取</button></div><SelectedPhotos ref="selectedStrip" :photos="draftPhotos" :active="editorStep===0 && !photoSortOpen" @remove="toggle" @reorder="draftPhotos=$event" /></div>
+        <div class="picker-heading">
+          <button v-if="currentDirectory" class="picker-directory-back" aria-label="返回上一層挑圖" @click="backDirectory"><ArrowLeft :size="16" />返回</button>
+          <span class="picker-location" :title="currentDirectory?.path">{{ currentDirectory?.path || selectedFolder?.name || '選擇資料夾後開始挑圖' }}</span>
+          <button v-if="visibleFolderPhotos.length" @click="selectAll">{{ folderQuery.trim() ? '全選搜尋結果' : '全選此資料夾' }}</button>
+        </div>
+        <p v-if="folderBusy" class="picker-empty">正在讀取資料夾…</p>
+        <p v-else-if="selectedFolder && !pickerItems.length" class="picker-empty">{{ folderQuery.trim() ? `找不到符合「${folderQuery}」的圖片或資料夾。` : '此處沒有可讀取的圖片或子資料夾。' }}</p>
+        </div>
+        <PickerGrid :items="pickerItems" :scroll="editorScroll" :header="pickerHeader" :active="editorStep===0" v-slot="{item}">
+          <button v-if="'folder' in item" class="pick-directory" :aria-label="`開啟資料夾 ${item.folder.path}`" @click="openDirectory(item.folder)">
+            <FolderOpen :size="27" /><span>{{ item.folder.name }}</span><small v-if="item.folder.path!==item.folder.name">{{ item.folder.path }}</small>
+          </button>
+          <button v-else class="pick-photo" :class="{selected:selected(item.photo.uri)}" @click="toggle(item.photo)" :aria-label="matchesFolder(item.photo,folderQuery) ? `選取 ${item.photo.name}，目錄 ${item.photo.folderPath}` : `選取 ${item.photo.name}`" :aria-pressed="selected(item.photo.uri)">
+            <PhotoThumb :uri="item.photo.uri" :active="!photoSortOpen" /><span class="pick-check"><Check v-if="selected(item.photo.uri)" :size="15" /></span>
+            <span v-if="matchesFolder(item.photo,folderQuery)" class="pick-folder-name" :title="item.photo.folderPath">{{ item.photo.folderPath }}</span><span class="pick-name">{{ item.photo.name }}</span>
+          </button>
+        </PickerGrid>
         <p class="sheet-note">可切換資料夾繼續挑選；集合只保留你勾選的圖片。<br />資料夾新增圖片不會自動加入集合，原始檔案不會修改。</p>
       </div>
       <div ref="detailsScroll" class="editor-scroll editor-page" :inert="editorStep!==1" @scroll.passive="updateEditorScroll">

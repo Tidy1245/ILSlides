@@ -1,15 +1,19 @@
 import type { CoverSettings } from './cover'
 import { tagIds } from './tags'
 import { registerPlugin } from '@capacitor/core'
-export interface Photo { uri: string; name: string; modifiedAt?:number; folderName?:string; folderPath?:string }
+export interface Photo { uri: string; name: string; modifiedAt?:number; folderName?:string; folderPath?:string; folderId?:string }
 export interface SourceFolder { uri: string; name: string }
+export interface PickerFolder { id:string; parentId:string; name:string; path:string }
 export interface Collection { id: string; name: string; photos: Photo[]; legacyTree?: string; cover?:CoverSettings; focused?:boolean; tagIds?:string[]; createdAt?:number; updatedAt?:number }
 export interface CachedCover { uri:string; sourceUri:string; signature:string; createdAt:number }
 export interface SourceState { status:'ok'|'missing'|'denied'|'unknown'; signature:string }
 export const Folders = registerPlugin<{
   pick(): Promise<{ uri: string; name: string; cancelled?: boolean }>
-  list(options: { tree: string }): Promise<{ images: Photo[] }>
-  image(options: { uri: string; size: number }): Promise<{ data: string }>
+  list(options: { tree: string }): Promise<{ images: Photo[]; folders:PickerFolder[] }>
+  image: {
+    (options:{uri:string;size:number}):Promise<{data:string}>
+    (options:{uri:string;size:number;thumbnail:true}):Promise<{uri?:string;data?:string}>
+  }
   coverCache(options:{op:'get'|'put'|'remove'|'clear';key?:string;data?:string;sourceUri?:string;signature?:string}):Promise<{entry?:CachedCover}>
   sourceState(options:{uri:string}):Promise<SourceState>
 }>('ImageFolders')
