@@ -5,6 +5,7 @@ import { App as NativeApp } from '@capacitor/app'
 import { Plus, ArrowLeft, ArrowRight, FolderOpen, Images, X, Pencil, Trash2, ChevronRight, ArrowUp, Grid2X2, Check, Search, Settings, Home, Funnel, Ellipsis, ArrowLeftRight, TriangleAlert, CircleCheck } from 'lucide-vue-next'
 import { Folders, loadCollections, loadFolders, uniquePhotos, suggestCollectionName, sortedPhotos, nextIndex, type Collection, type Photo, type PickerFolder, type SourceFolder } from './library'
 import PhotoThumb from './PhotoThumb.vue'
+import { thumbnailLoader } from './thumbnail-loader'
 import PickerGrid from './PickerGrid.vue'
 import CoverEditor from './CoverEditor.vue'
 import type { CoverSettings } from './cover'
@@ -194,7 +195,11 @@ function backDirectory() {
   return true
 }
 
-watch(modal,open=>{if(!open) resetFolder()})
+watch(modal,open=>{
+  if(open) return
+  resetFolder()
+  thumbnailLoader.clearRecent()
+})
 const controls = ref(true)
 const total = computed(() => collections.value.reduce((sum,c) => sum + c.photos.length, 0))
 const current = computed(() => photos.value[index.value])

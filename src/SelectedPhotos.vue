@@ -79,7 +79,7 @@ defineExpose({cancel})
 </script>
 <template>
  <div ref="root" class="selected-strip reorder-strip" :class="{reordering:!!dragging}" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="canceled" @lostpointercapture="canceled" @contextmenu.prevent @dragstart.prevent>
-  <button v-for="p in dragging ? preview : photos" :key="p.uri" :data-photo-uri="p.uri" :class="{'drag-origin':dragging===p.uri}" :aria-label="`移除已選 ${p.name}`" @click.stop.prevent="click($event,p)"><PhotoThumb :uri="p.uri" :active="active" /><span>{{ p.name }}</span><X :size="13" /></button>
+  <button v-for="p in dragging ? preview : photos" :key="p.uri" :data-photo-uri="p.uri" :class="{'drag-origin':dragging===p.uri}" :aria-label="`移除已選 ${p.name}`" @click.stop.prevent="click($event,p)"><PhotoThumb :uri="p.uri" :active="active" priority /><span>{{ p.name }}</span><X :size="13" /></button>
  </div>
  <span class="reorder-status" role="status">{{ dragging ? '拖曳調整中，放開完成排序' : '長按圖片可拖曳排序；點擊可移除' }}</span>
  <Teleport to="body"><div v-if="dragging" class="photo-drag-ghost" :style="{left:ghost.x+'px',top:ghost.y+'px',width:ghost.width+'px',height:ghost.height+'px'}" aria-hidden="true"><img v-if="ghost.src" :src="ghost.src" alt="" /><span>{{ ghost.name }}</span></div></Teleport>
