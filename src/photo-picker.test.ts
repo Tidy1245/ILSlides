@@ -1,7 +1,15 @@
 import {describe,it,expect} from 'vitest'
-import {pickerPhotos,movePhoto,matchesFolder} from './photo-picker'
+import {pickerPhotos,movePhoto,matchesFolder,photoSourceKey} from './photo-picker'
 const photos=[{uri:'10',name:'photo10.jpg',modifiedAt:1000},{uri:'2',name:'photo2.jpg',modifiedAt:3000},{uri:'1',name:'PHOTO1.jpg'},{uri:'4',name:'photo4.jpg',modifiedAt:0}]
 describe('挑圖搜尋、排序及已選順序',()=>{
+ it('辨識不同 SAF 授權下的同一份文件，保留其他來源 URI',()=>{
+  const parent='content://storage/tree/root/document/primary%3aPictures%2fcat.jpg'
+  const child='content://storage/tree/Pictures/document/primary%3APictures%2Fcat.jpg'
+  expect(photoSourceKey(parent)).toBe(photoSourceKey(child))
+  expect(photoSourceKey(child)).not.toBe(photoSourceKey(child.replace('content://storage','content://other')))
+  expect(photoSourceKey('content://legacy/photo/1')).toBe('content://legacy/photo/1')
+  expect(photoSourceKey('content://storage/document/%')).toBe('content://storage/document/%')
+ })
  it('檔名搜尋忽略大小寫及前後空白，保留原始清單',()=>{
   expect(pickerPhotos(photos,' PHOTO1 ','name','asc').map(p=>p.uri)).toEqual(['1','10'])
   expect(pickerPhotos(photos,'missing','name','asc')).toEqual([])

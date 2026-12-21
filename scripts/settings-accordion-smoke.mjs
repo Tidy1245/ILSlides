@@ -17,7 +17,7 @@ await page.addInitScript(()=>{
   throw Error(method)
  }}
 })
-const titles=['圖片轉場動畫','圖片資料夾','雙擊放大倍率','自動命名新集合','集合標籤','封面快取','ILSlides 版本']
+const titles=['圖片轉場動畫','圖片資料夾','雙擊放大倍率','自動命名新集合','隱藏預覽圖片','集合標籤','封面快取','ILSlides 版本']
 const expanded=()=>page.locator('.setting-section-header button[aria-expanded=true]')
 const header=title=>page.locator('.setting-section-header').getByRole('button',{name:title,exact:true})
 try {

@@ -37,7 +37,7 @@ async function cover(ratio) {
 try {
  await page.goto((process.env.APP_URL || 'http://127.0.0.1:5173')+'/#/collections')
  await page.getByRole('button',{name:'新增集合',exact:true}).click()
- await page.getByRole('button',{name:'選取 one.jpg',exact:true}).click()
+ await page.getByRole('button',{name:'選取 two.jpg',exact:true}).click()
  await page.getByRole('button',{name:'下一步',exact:true}).click()
  await page.getByLabel('集合名稱').fill('焦點測試')
  await page.getByRole('button',{name:'套用標籤 旅行'}).click()

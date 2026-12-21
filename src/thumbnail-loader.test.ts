@@ -54,7 +54,7 @@ describe('thumbnail scheduling',()=>{
     expect(picked).toHaveBeenCalledWith('picked')
   })
 
-  it('reuses recent previews until invalidated, evicted or the editor closes',async()=>{
+  it('reuses recent previews until invalidated or evicted',async()=>{
     const backend=vi.fn(async (uri:string)=>'cached:'+uri)
     const loader=new ThumbnailLoader(backend)
     const request=(uri:string)=>new Promise<string>(resolve=>{loader.request(uri,resolve)})
@@ -69,8 +69,5 @@ describe('thumbnail scheduling',()=>{
     for(let index=0;index<64;index++) await request(String(index))
     expect(await request('picked')).toBe(src)
     expect(backend).toHaveBeenCalledTimes(67)
-    loader.clearRecent()
-    expect(await request('picked')).toBe(src)
-    expect(backend).toHaveBeenCalledTimes(68)
   })
 })

@@ -30,9 +30,14 @@ async function point(index){const b=await strip.locator('button').nth(index).bou
 async function start(index){await resetStrip();const p=await point(index);await send('touchStart',p.x,p.y);await page.waitForTimeout(510);await page.locator('.photo-drag-ghost').waitFor();return p}
 async function sort(key,direction){await page.getByRole('button',{name:'圖片篩選與排序'}).click();await page.getByLabel('排序',{exact:true}).selectOption(key);await page.getByLabel('排序方向',{exact:true}).selectOption(direction);await page.getByRole('button',{name:'套用排序',exact:true}).click()}
 async function assertPickerOrder(expected) {
- await page.getByRole('button',{name:'全選此資料夾'}).click()
- assert.deepEqual(await chosen(),expected)
- await page.getByRole('button',{name:'清空選取'}).click()
+ const scroll=page.locator('.editor-page').first()
+ await scroll.evaluate(element=>{element.scrollTop=0})
+ await page.waitForFunction(name=>document.querySelector('.pick-name')?.textContent===name,expected[0])
+ const start=await names()
+ await scroll.evaluate(element=>{element.scrollTop=element.scrollHeight})
+ await page.waitForFunction(name=>[...document.querySelectorAll('.pick-name')].at(-1)?.textContent===name,expected.at(-1))
+ assert.deepEqual([...new Set([...start,...await names()])],expected)
+ await scroll.evaluate(element=>{element.scrollTop=0})
 }
 try {
  await page.goto((process.env.APP_URL || 'http://127.0.0.1:5173')+'/#/collections')
@@ -50,10 +55,10 @@ try {
  await page.getByRole('button',{name:'新增集合',exact:true}).click()
  assert.equal(await authorize.count(),0,'Editor must not contain authorization control')
  await page.getByRole('button',{name:'選取 A-01.jpg',exact:true}).waitFor()
- const initial=Array.from({length:20},(_,index)=>`content://photo/${index}`)
+ const initial=Array.from({length:20},(_,index)=>String.fromCharCode(65+index)+'-'+String(index+1).padStart(2,'0')+'.jpg')
  const search=page.getByRole('searchbox',{name:'搜尋資料夾圖片'})
  await search.fill('  a-01 ');assert.deepEqual(await names(),['A-01.jpg'])
- await page.getByRole('button',{name:'全選搜尋結果'}).click()
+ await page.getByRole('button',{name:'全選圖片'}).click()
  assert.deepEqual(await chosen(),['content://photo/0'])
  await search.fill('missing');await page.getByText('找不到符合「missing」的圖片或資料夾。').waitFor()
  await page.getByRole('button',{name:'清除圖片搜尋'}).click()
@@ -81,6 +86,7 @@ try {
  await send('touchMove',end.x,end.y);await page.waitForTimeout(80)
  await page.screenshot({path:'docs/selected-reorder.png'})
  await send('touchEnd');assert.deepEqual(await chosen(),['content://photo/1','content://photo/2','content://photo/0'])
+ assert.equal(await page.getByRole('button',{name:'選取 A-01.jpg',exact:true}).locator('.pick-order').textContent(),'3')
  await page.getByRole('button',{name:'下一步',exact:true}).click()
  await page.getByText('將自動命名為：B',{exact:true}).waitFor()
  await page.getByRole('button',{name:'選擇圖片步驟'}).click()
@@ -98,7 +104,7 @@ try {
  // Short tap still removes; ordinary horizontal movement only scrolls.
  await resetStrip();p=await point(2);await send('touchStart',p.x,p.y);await send('touchEnd')
  assert.deepEqual(await chosen(),['content://photo/0','content://photo/1'])
- await page.getByRole('button',{name:'全選此資料夾'}).click()
+ await page.getByRole('button',{name:'全選圖片'}).click()
  const all=await chosen();assert.equal(all.length,20)
  await page.locator('.editor-page').first().evaluate(el=>el.scrollTo(0,el.scrollHeight))
  await page.getByRole('button',{name:'回到新增集合頂部'}).waitFor()

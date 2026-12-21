@@ -11,7 +11,7 @@ await page.addInitScript(()=>{
   const photos=['A','B','C','D','E','F'].map(name=>({uri:'content://photos/'+name,name:name+'.jpg'}))
   localStorage.setItem('ilslides.folders',JSON.stringify([{uri:'content://photos',name:'相簿'}]))
   const gates=new Map()
-  const stats=window.thumbnailStats={calls:[],active:0,max:0,blocked:['A','B']}
+  const stats=window.thumbnailStats={calls:[],active:0,max:0,blocked:['A','B'],holdScan:false,scanning:false}
   window.releaseThumbnail=name=>gates.get(name)?.()
   const data='data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#325b83"/></svg>')
   window.androidBridge={}
@@ -23,7 +23,13 @@ await page.addInitScript(()=>{
     nativeCallback:()=> 'listener',
     nativePromise:async(plugin,method,options)=>{
       if(plugin==='App' || method==='coverCache') return {}
-      if(method==='list') return {images:photos,folders:[]}
+      if(method==='list') {
+        if(!stats.holdScan) return {images:photos,folders:[]}
+        stats.scanning=true
+        const addPhoto=await new Promise(resolve=>{window.releaseScan=resolve})
+        stats.scanning=false
+        return {images:addPhoto ? [...photos,{uri:'content://photos/0',name:'0.jpg'}] : photos,folders:[]}
+      }
       if(method==='sourceState') return {status:'ok',signature:'1:100'}
       if(method==='image' && options.thumbnail) {
         const name=options.uri.split('/').at(-1)
@@ -58,8 +64,11 @@ try {
   await picker('C').click()
   await selected('C').waitFor()
   await entered()
+  const coldStart=performance.now()
+  await page.waitForTimeout(750)
   await release('A')
   await waitForPreview('C')
+  const coldMs=performance.now()-coldStart
   await waitForCall('B')
   assert.deepEqual(await page.evaluate(()=>window.thumbnailStats.calls.slice(0,3)),['A','C','B'])
 
@@ -71,15 +80,37 @@ try {
   await page.getByRole('button',{name:'下一步',exact:true}).click()
   await page.getByRole('button',{name:'建立集合 · 1 張'}).click()
   await release('B')
-  await page.getByRole('button',{name:'C.jpg 選項',exact:true}).click()
-  await page.getByRole('menuitem',{name:'編輯集合'}).click()
+
   await page.evaluate(()=>{
     window.thumbnailStats.calls=[]
-    window.thumbnailStats.blocked=[]
+    window.thumbnailStats.blocked=['A','C']
+    window.thumbnailStats.holdScan=true
   })
+  const createStart=performance.now()
+  await page.getByRole('button',{name:'新增集合',exact:true}).click()
+  await page.waitForFunction(()=>window.thumbnailStats.scanning)
+  await picker('A').locator('img').evaluate(img=>img.decode(),null,{timeout:4000})
+  const createMs=performance.now()-createStart
+  assert.equal(await page.evaluate(()=>window.thumbnailStats.scanning),true)
+  assert.equal(await page.evaluate(()=>window.thumbnailStats.calls.includes('A')),false)
+  await page.evaluate(()=>window.releaseScan(true))
+  await picker('0').waitFor()
+  await page.getByRole('dialog').getByRole('button',{name:'關閉',exact:true}).click()
+
+  await page.getByRole('button',{name:'C.jpg 選項',exact:true}).click()
+  await page.getByRole('menuitem',{name:'編輯集合'}).click()
+  await page.waitForFunction(()=>window.thumbnailStats.scanning)
+  const editStart=performance.now()
   await page.getByRole('button',{name:'選擇圖片步驟'}).click()
   await waitForPreview('C')
-  assert.ok(await page.evaluate(()=>window.thumbnailStats.calls.slice(0,2).includes('C')))
+  const editMs=performance.now()-editStart
+  assert.equal(await page.evaluate(()=>window.thumbnailStats.scanning),true)
+  assert.equal(await page.evaluate(()=>window.thumbnailStats.calls.includes('C')),false)
+  await page.evaluate(()=>{
+    window.thumbnailStats.blocked=[]
+    window.releaseScan(false)
+  })
+  await picker('0').waitFor({state:'detached'})
   await picker('B').locator('img').waitFor({timeout:4000})
   const previouslyLoaded=await page.evaluate(()=>window.thumbnailStats.calls.filter(name=>name==='B').length)
   await picker('B').click()
@@ -96,7 +127,7 @@ try {
   await cover.locator('img').waitFor({timeout:4000})
   assert.equal(await page.evaluate(()=>window.thumbnailStats.max),1)
   assert.deepEqual(errors,[])
-  console.log('PASS: selected thumbnails reuse loaded previews and move ahead of queued grid work in new and existing collections')
+  console.log(`PASS: simulated delayed cold path ${Math.round(coldMs)} ms, warm create ${Math.round(createMs)} ms, warm edit ${Math.round(editMs)} ms. Warm previews rendered with the scan held and no repeat bridge request.`)
 } finally {
   await browser.close()
 }

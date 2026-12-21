@@ -7,6 +7,7 @@ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,
 const errors=[];page.on('pageerror',e=>errors.push(e.message))
 async function editCollection(name){await page.getByRole('button',{name:`${name} 選項`}).click();await page.getByRole('menuitem',{name:'編輯集合'}).click(); await page.getByRole('button',{name:'選擇圖片步驟'}).click() }
 await page.addInitScript(()=>{
+ localStorage.setItem('ilslides.preferences',JSON.stringify({hideUsedPhotos:false}))
  localStorage.setItem('ilslides.folders',JSON.stringify([{uri:'content://root',name:'相簿'},{uri:'content://bulk',name:'大量圖片'}]))
  const data='data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="450"><rect width="600" height="450" fill="#325b83"/></svg>')
  const stats=window.thumbnails={calls:[],active:0,max:0}
@@ -90,7 +91,7 @@ try {
  await page.getByRole('button',{name:'新增集合',exact:true}).click()
  await search.fill('空資料夾')
  await page.getByRole('button',{name:'開啟資料夾 空資料夾',exact:true}).click()
- await page.getByText('此處沒有可讀取的圖片或子資料夾。').waitFor()
+ await page.getByText('此處沒有可選取的圖片或子資料夾。').waitFor()
  await page.getByRole('button',{name:'返回上一層挑圖'}).click()
  await page.getByRole('button',{name:'清除圖片搜尋'}).click()
  await page.getByRole('button',{name:'選取 7.jpg',exact:true}).click()

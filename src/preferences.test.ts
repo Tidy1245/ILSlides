@@ -81,10 +81,15 @@ describe('集合排序與轉場設定',()=>{
   Object.assign(globalThis,{localStorage:{getItem:()=>JSON.stringify({autoName:false})}})
   expect(loadPreferences().autoName).toBe(false)
  })
+ it('舊設定預設隱藏已使用圖片，並可保存關閉',()=>{
+  expect(loadPreferences().hideUsedPhotos).toBe(true)
+  Object.assign(globalThis,{localStorage:{getItem:()=>JSON.stringify({hideUsedPhotos:false})}})
+  expect(loadPreferences().hideUsedPhotos).toBe(false)
+ })
  it('載入有效設定並回退損壞設定',()=>{
   Object.assign(globalThis,{localStorage:{getItem:()=>JSON.stringify({transitionMs:1200,sortKey:'updatedAt',sortDirection:'desc',autoName:true,doubleTapScale:2,photoSortKey:'name',photoSortDirection:'asc'})}})
-  expect(loadPreferences()).toEqual({transitionMs:1200,sortKey:'updatedAt',sortDirection:'desc',autoName:true,doubleTapScale:2,photoSortKey:'name',photoSortDirection:'asc',homeMode:'recent'})
+  expect(loadPreferences()).toEqual({transitionMs:1200,sortKey:'updatedAt',sortDirection:'desc',autoName:true,hideUsedPhotos:true,doubleTapScale:2,photoSortKey:'name',photoSortDirection:'asc',homeMode:'recent'})
   Object.assign(globalThis,{localStorage:{getItem:()=>'{invalid'}})
-  expect(loadPreferences()).toEqual({transitionMs:360,sortKey:'name',sortDirection:'asc',autoName:true,doubleTapScale:2,photoSortKey:'name',photoSortDirection:'asc',homeMode:'recent'})
+  expect(loadPreferences()).toEqual({transitionMs:360,sortKey:'name',sortDirection:'asc',autoName:true,hideUsedPhotos:true,doubleTapScale:2,photoSortKey:'name',photoSortDirection:'asc',homeMode:'recent'})
  })
 })

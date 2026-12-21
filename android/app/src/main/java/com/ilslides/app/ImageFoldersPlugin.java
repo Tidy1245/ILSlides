@@ -27,11 +27,18 @@ public class ImageFoldersPlugin extends Plugin {
     private final ExecutorService sourceWorker=Executors.newSingleThreadExecutor();
     private final ExecutorService imageWorker=Executors.newSingleThreadExecutor();
     private final ExecutorService thumbnailWorker=Executors.newSingleThreadExecutor();
+    private final ExecutorService folderWorker=Executors.newSingleThreadExecutor();
     private CoverDiskCache coverStore;
     private ThumbnailDiskCache thumbnailStore;
 
     @Override
-    protected void handleOnDestroy() { cacheWorker.shutdownNow(); sourceWorker.shutdownNow(); imageWorker.shutdownNow(); thumbnailWorker.shutdownNow(); }
+    protected void handleOnDestroy() {
+        folderWorker.shutdownNow();
+        cacheWorker.shutdownNow();
+        sourceWorker.shutdownNow();
+        imageWorker.shutdownNow();
+        thumbnailWorker.shutdownNow();
+    }
 
     private CoverDiskCache store() throws Exception {
         if (coverStore==null) coverStore=new CoverDiskCache(new File(getContext().getCacheDir(),"covers"),64L*1024*1024);
@@ -127,7 +134,7 @@ public class ImageFoldersPlugin extends Plugin {
     public void list(PluginCall call) {
         String treeValue = call.getString("tree");
         if (treeValue == null) { call.reject("缺少目錄"); return; }
-        execute(() -> {
+        folderWorker.execute(() -> {
             try {
                 Uri tree = Uri.parse(treeValue);
                 JSArray images = new JSArray();

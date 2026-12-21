@@ -1,5 +1,17 @@
 import type { Photo, PickerFolder } from './library'
 import type { SortDirection } from './preferences'
+
+export function photoSourceKey(uri:string) {
+ const document=uri.match(/^(content:\/\/[^/]+)\/(?:tree\/[^/]+\/)?document\/([^/?#]+)$/)
+ if(!document) return uri
+ try {
+  // SAF tree grants can address the same provider document through different roots.
+  return document[1]+'/document/'+encodeURIComponent(decodeURIComponent(document[2]!))
+ } catch {
+  return uri
+ }
+}
+
 export function matchesFolder(photo:Photo,query:string) {
  const name=query.trim().toLocaleLowerCase()
  return !!name && !!photo.folderPath?.toLocaleLowerCase().includes(name)

@@ -26,9 +26,9 @@ export function transitionTime(value:unknown) {
 export function doubleTapScale(value:unknown) {
  return typeof value==='number' && Number.isFinite(value) ? Math.max(1.5,Math.min(4,Math.round(value*4)/4)) : 2
 }
-export function loadPreferences():{transitionMs:number;sortKey:SortKey;sortDirection:SortDirection;autoName:boolean;doubleTapScale:number;photoSortKey:'name'|'updatedAt';photoSortDirection:SortDirection;homeMode:HomeMode} {
+export function loadPreferences():{transitionMs:number;sortKey:SortKey;sortDirection:SortDirection;autoName:boolean;hideUsedPhotos:boolean;doubleTapScale:number;photoSortKey:'name'|'updatedAt';photoSortDirection:SortDirection;homeMode:HomeMode} {
  try {
   const value=JSON.parse(localStorage.getItem('ilslides.preferences') || '{}')
-  return {transitionMs:transitionTime(value.transitionMs),sortKey:['name','createdAt','updatedAt'].includes(value.sortKey)?value.sortKey:'name',sortDirection:value.sortDirection==='desc'?'desc':'asc',autoName:value.autoName!==false,doubleTapScale:doubleTapScale(value.doubleTapScale),photoSortKey:value.photoSortKey==='updatedAt'?'updatedAt':'name',photoSortDirection:value.photoSortDirection==='desc'?'desc':'asc',homeMode:value.homeMode==='recommended'?'recommended':'recent'}
- } catch { return {transitionMs:360,sortKey:'name',sortDirection:'asc',autoName:true,doubleTapScale:2,photoSortKey:'name',photoSortDirection:'asc',homeMode:'recent'} }
+  return {transitionMs:transitionTime(value.transitionMs),sortKey:['name','createdAt','updatedAt'].includes(value.sortKey)?value.sortKey:'name',sortDirection:value.sortDirection==='desc'?'desc':'asc',autoName:value.autoName!==false,hideUsedPhotos:value.hideUsedPhotos!==false,doubleTapScale:doubleTapScale(value.doubleTapScale),photoSortKey:value.photoSortKey==='updatedAt'?'updatedAt':'name',photoSortDirection:value.photoSortDirection==='desc'?'desc':'asc',homeMode:value.homeMode==='recommended'?'recommended':'recent'}
+ } catch { return {transitionMs:360,sortKey:'name',sortDirection:'asc',autoName:true,hideUsedPhotos:true,doubleTapScale:2,photoSortKey:'name',photoSortDirection:'asc',homeMode:'recent'} }
 }

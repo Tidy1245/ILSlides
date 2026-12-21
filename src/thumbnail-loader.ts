@@ -38,10 +38,6 @@ export class ThumbnailLoader {
     }
   }
 
-  clearRecent() {
-    this.recent.clear()
-  }
-
   invalidate(uri:string, src:string) {
     if(this.recent.get(uri)===src) this.recent.delete(uri)
   }
